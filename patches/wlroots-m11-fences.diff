@@ -1,0 +1,31 @@
+--- a/backend/hwcomposer/hwcomposer2.c
++++ b/backend/hwcomposer/hwcomposer2.c
+@@ -160,7 +160,7 @@
+ 	hwc2_error_t error = HWC2_ERROR_NONE;
+ 
+ 	int acquireFenceFd = HWCNativeBufferGetFence(buffer);
+-	int sync_before_set = 0;
++	int sync_before_set = 1;   /* M11: wait for the acquire fence and close it here */
+ 
+ 	if (sync_before_set && acquireFenceFd >= 0) {
+ 		sync_wait(acquireFenceFd, -1);
+@@ -197,14 +197,15 @@
+ 	int present_fence = -1;
+ 	hwc2_compat_display_present(hwc_display, &present_fence);
+ 
++	/* M11 (MediaTek + Mali): a fence attached to the buffer never comes back and leaks (one fd per frame;
++	 * after ~1000 frames Sway hits its fd limit). We wait for and close the present fence ourselves;
++	 * the buffer gets no fence. The glFinish before the swap already covers the acquire side. */
+ 	if (hwc2_output->hwc2_last_present_fence != -1) {
+ 		sync_wait(hwc2_output->hwc2_last_present_fence, -1);
+ 		close(hwc2_output->hwc2_last_present_fence);
+ 	}
+-
+-	hwc2_output->hwc2_last_present_fence = present_fence != -1 ? dup(present_fence) : -1;
+-
+-	HWCNativeBufferSetFence(buffer, present_fence);
++	hwc2_output->hwc2_last_present_fence = present_fence;   /* wait for and close it one frame later */
++	HWCNativeBufferSetFence(buffer, -1);
+ }
+ 
+ static struct wlr_hwcomposer_output* hwcomposer2_add_output(struct wlr_hwcomposer_backend *hwc_backend, int display)

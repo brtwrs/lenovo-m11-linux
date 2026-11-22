@@ -1,0 +1,4 @@
+android-side/out/
+*.so
+!ladder/*.c
+__pycache__/
