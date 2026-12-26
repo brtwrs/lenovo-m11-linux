@@ -57,3 +57,6 @@ fi
 # 5c. Sound, camera and sensors (/root/autostart-media): Android-side helpers in /data/adb/m11media
 #     (docs/07-camera-sound-sensors.md). Their Linux-side counterparts start with your app's start script.
 [ -f $R/root/autostart-media ] && [ -x /data/adb/m11media/android-start.sh ] && { setsid sh /data/adb/m11media/android-start.sh </dev/null >/dev/null 2>&1 & log "media started"; }
+# 6. Persistent kernel log + userspace watchdog (docs/09-pitfalls.md), if installed. Timezone as a POSIX TZ string
+#    in /data/adb/m11linux/tz (optional).
+[ -x $T/m11watch ] && { TZ=$(cat $T/tz 2>/dev/null || echo UTC0) setsid $T/m11watch $T 300 600 </dev/null >/dev/null 2>&1 & log "m11watch started"; }

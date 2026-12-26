@@ -9,6 +9,17 @@
 From Debian as root: `chroot /proc/1/root /system/bin/sh -c "..."` runs a command in Android's root, with root.
 Handy once the tablet hangs on a wall (wifi adb is off on a stock build).
 
+## The tablet froze: persistent log and watchdog
+The kernel's watchdog only resets the tablet when a CPU stops; a hung userspace keeps it frozen for ever, and `/tmp`
+and `dmesg` are gone after the reset. `watchdog/m11watch.c` writes a filtered kernel log plus a status line per minute
+to `/data/adb/m11linux/kern.log`, keeps the last `console-ramoops` as `pstore.0`…`pstore.5`, and forces a warm reboot
+when nothing can be started/written any more, or sway or the app use no CPU time at all, for 5 minutes (at most once
+an hour, armed 10 minutes after boot). Build it in Debian (first lines of the file), copy it to
+`/data/adb/m11linux/m11watch`; `linux-boot.sh` starts it. The process name of the app (`venster-bin`) is in the source.
+* pstore is only visible on the Android side: from Debian `/proc/1/root/sys/fs/pstore`.
+* **"Won't turn on" after a forced power-off with the charger connected**: it is in MediaTek's power-off charging mode
+  with the screen dark. Hold the power button for about a second; a short tap is not enough. A warm reboot skips it.
+
 ## Things that cost time
 * **Qt and `qtbase5-dev`**: installing it replaces the GLES Qt and breaks every Qt app (chapter 6).
 * **Load average ~12–14 with an idle CPU**: about eleven MediaTek kernel threads (battery, charger, gauge, display
