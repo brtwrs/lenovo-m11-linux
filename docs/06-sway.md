@@ -49,10 +49,11 @@ On the M11 Sway first rendered, then after about ten seconds stopped accepting c
 ~950 `anon_inode:sync_file`: one leaked fence per frame. The Mali driver and the MTK hwcomposer hand out real fences
 where the M8's PowerVR handed out none. Two leaks, two fixes:
 
-1. **Halium's hwc2 compat layer**: `CommandReader::readFence()` dup()s the fence fd from the composer's HIDL reply,
-   and with Android 13's libhidl under Halium's bionic the original fd is never closed. `patches/hwc2-compat-readfence.py`
-   replaces that one `bl dup` with a `nop` in `libhwc2_compat_layer.so` (keeps a `.orig`); `CommandReader` then closes
-   the original itself.
+1. **Halium's hwc2 compat layer**: it has Android 11's 8-byte `Fence` inlined, while Android 13's constructor writes a
+   vtable pointer first. The refcount is then kept in the wrong word, never reaches zero, and no `Fence` is ever freed:
+   one fd *and* 64 bytes of heap per frame (21 MB/hour at 90 fps: out of memory after about ten days).
+   `patches/hwc2-compat-fence.py` gives the library its own `Fence` again. An earlier version of this repo only
+   replaced a `dup` in `readFence()`: that cured the fds, not the memory. Start from the original library.
 2. **wlroots' hwcomposer backend**: `patches/wlroots-m11-fences.diff` waits for and closes the acquire fence before
    `setClientTarget`, keeps the present fence to wait on one frame later, and never attaches a fence to the buffer.
    Waiting for the present fence in the same frame halves the frame rate (45 instead of 90 fps).
@@ -62,7 +63,7 @@ surviving `sync_file` fds; then `gdb -p <sway>` with a breakpoint on bionic's `d
 `/proc/<pid>/maps` + the offset of `dup@@LIBC` from `nm -D`) and `p/x $x30` gives the caller; map that to a
 library and the nearest exported symbol.
 
-After both fixes the fd count stays at ~70 and a trivial Qt Quick scene renders at 90 fps.
+After both fixes the fd count stays at ~70, Sway's `[heap]` in `/proc/<pid>/smaps` stays flat and a trivial Qt Quick scene renders at 90 fps.
 
 ## M11: fullscreen
 

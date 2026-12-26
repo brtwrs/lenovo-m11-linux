@@ -78,7 +78,7 @@ PowerVR, a Himax in-cell touchscreen):
 | Path | What |
 |---|---|
 | `magisk-module/m11linux/` | the boot module (`post-fs-data.sh`, `linux-boot.sh`) |
-| `patches/` | Sway 1.6.1 against Droidian's wlroots, wlroots for MTK, the M11 fence fixes (`wlroots-m11-fences.diff`, `hwc2-compat-readfence.py`) |
+| `patches/` | Sway 1.6.1 against Droidian's wlroots, wlroots for MTK, the M11 fence fixes (`wlroots-m11-fences.diff`, `hwc2-compat-fence.py`) |
 | `ladder/` | `libladder.so` stub source |
 | `shim/` | `libm8shim.so`: Android 11 symbols Halium 11's hwcomposer compat layer needs on Android 12/13 |
 | `scripts/` | Sway start script, example Sway config, libhybris environment |

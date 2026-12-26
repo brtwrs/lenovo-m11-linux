@@ -85,6 +85,29 @@ static void *kmsg(void *x) {
   }
 }
 
+// Resident + swapped memory (MB) of all processes with this name.
+static long rss(const char *name) {
+  DIR *d = opendir("/proc"); struct dirent *e; long s = 0; if (!d) return -1;
+  while ((e = readdir(d))) {
+    if (!isdigit((unsigned char)e->d_name[0])) continue;
+    char p[300], b[2048], n[64] = "", *q; snprintf(p, sizeof p, "/proc/%s/status", e->d_name); if (rd(p, b, sizeof b) <= 0) continue;
+    if (sscanf(b, "Name: %63s", n) != 1 || strcmp(n, name)) continue;
+    if ((q = strstr(b, "VmRSS:"))) s += atol(q + 6); if ((q = strstr(b, "VmSwap:"))) s += atol(q + 7);
+  }
+  closedir(d); return s / 1024;
+}
+// One line per 10 minutes in mem.log (about 15 KB a day, never rotated below 4 MB): shows slow leaks over weeks.
+static void memlog(void) {
+  char m[4096], f[256], ts[32], l[512]; if (rd("/proc/meminfo", m, sizeof m) <= 0) return;
+  const char *k[] = {"MemAvailable:", "SwapFree:", "Slab:", "Shmem:"}; long v[4] = {0}; char *q;
+  for (int i = 0; i < 4; i++) if ((q = strstr(m, k[i]))) v[i] = atol(q + strlen(k[i])) / 1024;
+  time_t t = time(0); struct tm tm; localtime_r(&t, &tm); strftime(ts, sizeof ts, "%F %H:%M", &tm);
+  int n = snprintf(l, sizeof l, "%s up=%ldmin avail=%ld swapfree=%ld slab=%ld shmem=%ld sway=%ld app=%ld audio=%ld camera=%ld speaker=%ld\n",
+    ts, now() / 60, v[0], v[1], v[2], v[3], rss("sway"), rss("venster-bin"), rss("audioserver"), rss("cameraserver"), rss("sendspin"));
+  path(f, sizeof f, "mem.log"); struct stat st; char o[256]; path(o, sizeof o, "mem.log.1"); if (!stat(f, &st) && st.st_size > MAXLOG) rename(f, o);
+  int d = open(f, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600); if (d >= 0) { if (write(d, l, n) < 0) {} fdatasync(d); close(d); }
+}
+
 // CPU ticks of all processes with this name; -1 = not running.
 static long ticks(const char *name, char *state) {
   DIR *d = opendir("/proc"); struct dirent *e; long s = -1; if (!d) return -1;
@@ -115,6 +138,7 @@ static void *check_ui(void *x) {
     char sa = '-', sb = '-'; long t1 = ticks("sway", &sa), t2 = ticks("venster-bin", &sb);
     // Not running is not a hang (deploy, restart loop); both must make progress when they do run.
     if ((t1 < 0 || t1 != a) && (t2 < 0 || t2 != b)) ok_ui = now();
+    if (n % 20 == 0) memlog();
     if (n++ % 2 == 0) {
       char m[2048], l[64], w[32], c[32]; long av = 0, sf = 0; rd("/proc/meminfo", m, sizeof m); char *q;
       if ((q = strstr(m, "MemAvailable:"))) av = atol(q + 13); if ((q = strstr(m, "SwapFree:"))) sf = atol(q + 9);
